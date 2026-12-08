@@ -1,0 +1,21 @@
+[project]
+name = "sc-replay-check"
+version = "0.1.0"
+description = "Find macro inputs in StarCraft: Remastered replays"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+sc-replay-check = "sc_replay_check.cli:main"
+
+[project.gui-scripts]
+sc-replay-check-gui = "sc_replay_check.gui:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["sc_replay_check"]

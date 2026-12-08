@@ -1,0 +1,45 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test
+        run: python -m unittest discover -s tests -v
+
+      - name: Build exe
+        run: |
+          python -m pip install pyinstaller==6.11.1
+          pyinstaller --onefile --windowed --name sc-replay-check launcher.py
+
+      - name: Check the exe starts
+        timeout-minutes: 3
+        run: |
+          $p = Start-Process dist\sc-replay-check.exe -ArgumentList "--smoke" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sc-replay-check
+          path: dist/sc-replay-check.exe
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/sc-replay-check.exe --title "${{ github.ref_name }}" --generate-notes
