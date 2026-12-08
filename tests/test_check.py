@@ -56,6 +56,12 @@ class ReadTests(ReplayTestCase):
         self.assertEqual(len(rep.commands), 12)
         self.assertTrue(all(c.frame == 7 for c in rep.commands))
 
+    def test_map_name_cut_inside_a_character(self):
+        name = "(4)빨무테스트맵이름입니다"  # the header keeps 26 bytes: the last character is cut in half
+        rep = read_replay(b.write_replay(Path(self.tmp.name) / "t.rep", 100, PLAYERS, {}, map_name=name))
+        self.assertEqual(rep.map_name, name.encode()[:26].decode("utf-8", "ignore"))
+        self.assertEqual(rep.map_name, "(4)빨무테스트맵이")
+
     def test_old_format_is_rejected(self):
         path = b.write_replay(Path(self.tmp.name) / "t.rep", 100, PLAYERS, {}, replay_id=b"reRS")
         with self.assertRaisesRegex(ReplayError, "옛 형식"):
@@ -128,10 +134,16 @@ class VerdictTests(ReplayTestCase):
         r = self.player(self.check(cmds))
         self.assertEqual((r.production, r.multi_building_production, r.verdict), (10, 0, NORMAL))
 
-    def test_hotkey_group_holding_two_buildings_is_followed(self):
-        cmds = {100: [b.select(0, [40]), b.hotkey(0, 0, 4)], 101: [b.select(0, [41]), b.hotkey(0, 2, 4)],
-                200: [b.hotkey(0, 1, 4), b.train(0)]}
-        self.assertEqual(self.player(self.check(cmds)).multi_building_production, 1)
+    def test_training_from_a_recalled_hotkey_group_is_not_counted(self):
+        # real replays: a Nexus on 1, a probe added with Shift+1, then "1, P" keeps training probes
+        cmds = {100: [b.select(0, [40]), b.hotkey(0, 0, 1)], 101: [b.select(0, [7]), b.hotkey(0, 2, 1)],
+                200: [b.hotkey(0, 1, 1), b.train(0, 64)]}
+        r = self.player(self.check(cmds))
+        self.assertEqual((r.production, r.multi_building_production, r.verdict), (1, 0, NORMAL))
+
+    def test_interceptors_from_several_carriers_are_normal(self):
+        r = self.player(self.check({100: [b.select(0, [50, 51, 52])], 101: [b.train(0, 73)]}))
+        self.assertEqual((r.multi_building_production, r.verdict), (0, NORMAL))
 
     def test_morphing_many_larvae_at_once_is_normal(self):
         r = self.player(self.check({100: [b.select(0, range(5)), b.morph(0)]}))

@@ -65,6 +65,7 @@ class Command:
     order: int | None = None
     hotkey: int | None = None  # HOTKEY_ASSIGN / HOTKEY_RECALL / HOTKEY_ADD
     group: int | None = None
+    unit: int | None = None    # unit type of Train / UnitMorph
 
 
 @dataclass
@@ -120,11 +121,22 @@ class _Reader:
         return bytes(out[:size])
 
 
+def _cut_utf8(b: bytes) -> bytes:
+    """Fixed-size fields can end in the middle of a UTF-8 character: drop that broken tail."""
+    for i in range(len(b) - 1, max(len(b) - 4, -1), -1):
+        if b[i] < 0x80:
+            return b
+        if b[i] >= 0xC0:
+            need = 2 if b[i] < 0xE0 else 3 if b[i] < 0xF0 else 4
+            return b[:i] if len(b) - i < need else b
+    return b
+
+
 def _text(b: bytes) -> str:
     b = b.split(b"\0")[0]
-    for enc in ("utf-8", "cp949"):
+    for data, enc in ((b, "utf-8"), (_cut_utf8(b), "utf-8"), (b, "cp949")):
         try:
-            return b.decode(enc)
+            return data.decode(enc)
         except UnicodeDecodeError:
             pass
     return b.decode("utf-8", "replace")
@@ -161,6 +173,8 @@ def _parse_commands(data: bytes) -> tuple[list[Command], dict[int, int]]:
                     c.x, c.y = struct.unpack_from("<HH", data, q)
                     c.target_type = struct.unpack_from("<H", data, q + (6 if t == 0x15 else 8))[0]
                     c.order = data[q + (8 if t == 0x15 else 10)]
+                elif t in (0x1F, 0x23):
+                    c.unit = struct.unpack_from("<H", data, q)[0]
                 out.append(c)
                 q += FIXED[t]
             else:  # unknown command: the block size still tells where the frame ends

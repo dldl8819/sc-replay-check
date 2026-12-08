@@ -7,3 +7,4 @@ dist/
 
 # real replays hold other players' IDs: never commit them
 *.rep
+!docs/example.rep

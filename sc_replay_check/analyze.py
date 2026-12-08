@@ -16,6 +16,7 @@ MOMENT_GAP = 48              # frames (2 s) between two separate macro moments
 MOVES = {"RightClick", "TargetedOrder"}
 ONE_BUILDING = {"Train", "Tech", "Upgrade", "BuildingMorph"}  # larva morphs may be grouped legally
 PRODUCTION = ONE_BUILDING | {"UnitMorph"}
+MADE_BY_UNITS = {73, 85}     # interceptor, scarab: carriers and reavers may be selected together
 
 NORMAL, CHECK, SUSPECT = "정상", "확인 필요", "매크로 의심"
 
@@ -83,12 +84,14 @@ def _check_player(player: Player, cmds: list[Command], minutes: float) -> Player
 
     # follow the selection (selects and hotkeys) to see what each command applied to
     sel: list[int] | None = []
+    clicked = True  # the selection came from clicking (Select), not from recalling a hotkey group
     groups: dict[int, list[int]] = {}
     workers: set[int] = set()
     over = multi_prod = production = 0
     for c in cmds:
         if c.name == "Select":
             sel = list(c.tags)
+            clicked = True
             over += len(c.tags) > SELECT_LIMIT
         elif c.name == "SelectAdd":
             over += len(c.tags) > SELECT_LIMIT
@@ -103,11 +106,16 @@ def _check_player(player: Player, cmds: list[Command], minutes: float) -> Player
                 g += [t for t in sel if t not in g]
             elif c.hotkey == HOTKEY_RECALL:
                 sel = list(groups[c.group]) if c.group in groups else None
+                clicked = False
         elif c.name in ("Build", "ReturnCargo") and sel:
             workers.update(sel)
         if c.name in PRODUCTION:
             production += 1
-            if c.name in ONE_BUILDING and sel is not None and len(sel) >= 2:
+            # Only selections made by clicking count here. Real replays add workers to a Nexus's
+            # hotkey group (Shift+number) and keep training from that group, so a tracked group
+            # holding several units does not mean the game had several buildings selected.
+            if (c.name in ONE_BUILDING and c.unit not in MADE_BY_UNITS and clicked
+                    and sel is not None and len(sel) >= 2):
                 multi_prod += 1
 
     # several selections sent to one point inside one frame, more units than one selection holds

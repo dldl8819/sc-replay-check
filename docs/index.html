@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC 리플 체크</title>
+<meta name="description" content="스타크래프트: 리마스터 리플에서 사람 손으로는 할 수 없는 입력(매크로)을 찾아요. 리플은 브라우저 안에서만 읽어요.">
+<meta property="og:title" content="SC 리플 체크">
+<meta property="og:description" content="스타크래프트: 리마스터 리플에서 매크로 입력을 찾아요. 설치 없이 브라우저에서 열리고, 리플은 어디에도 올리지 않아요.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f6fde'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1c222b; --muted: #5c6675; --line: #e2e5ea; --soft: #f0f2f5;
+    --accent: #2f6fde; --accent-text: #ffffff; --accent-soft: #e8f0fd;
+    --ok: #1d7a45; --ok-bg: #e5f4eb; --warn: #8a5800; --warn-bg: #fff2d4; --bad: #b42318; --bad-bg: #fde7e5;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --card: #1a1f26; --text: #e7eaee; --muted: #9aa4b2; --line: #2b323c; --soft: #222831;
+      --accent: #5b8ff0; --accent-text: #0b1220; --accent-soft: #1d2a40;
+      --ok: #6fd39a; --ok-bg: #163324; --warn: #f2c25c; --warn-bg: #3a2d10; --bad: #ff8a80; --bad-bg: #431a17;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); line-height: 1.6;
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", "맑은 고딕",
+      "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  header.top { padding: 36px 0 8px; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+  .lead { margin: 0; color: var(--muted); }
+  main { padding-bottom: 24px; }
+
+  .drop {
+    margin: 22px 0 18px; padding: 28px 24px; text-align: center; background: var(--card);
+    border: 2px dashed var(--line); border-radius: 14px; transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop-title { margin: 0 0 14px; font-size: 18px; font-weight: 600; }
+  .drop-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .hint, .privacy { margin: 14px auto 0; max-width: 640px; font-size: 13.5px; color: var(--muted); }
+  .privacy { display: inline-flex; gap: 6px; align-items: center; margin-top: 8px; }
+  .privacy svg { flex: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
+    padding: 0 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--card);
+    color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { background: var(--soft); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.small { min-height: 32px; padding: 0 11px; font-size: 13.5px; font-weight: 500; }
+  .btn:focus-visible, .icon:focus-visible, tr.row:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 2px;
+  }
+  input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .icon {
+    width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
+    font-size: 20px; line-height: 1; cursor: pointer;
+  }
+  .icon:hover { background: var(--soft); color: var(--text); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+    margin: 0 0 16px; overflow: hidden;
+  }
+  .card-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 16px 18px 6px; }
+  .card-head h2 { margin: 0; font-size: 16.5px; }
+  .meta { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+  .card-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+  .headline { margin: 6px 18px 12px; font-weight: 600; }
+  .headline.bad { color: var(--bad); } .headline.warn { color: var(--warn); } .headline.ok { color: var(--ok); }
+  .card.error { padding: 16px 18px; border-color: var(--bad-bg); }
+  .card.error h2 { margin: 0 0 4px; font-size: 16px; }
+  .card.error p { margin: 0; color: var(--bad); }
+
+  .table-wrap { overflow-x: auto; border-top: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 12px; text-align: left; white-space: nowrap; }
+  th { font-size: 12.5px; font-weight: 600; color: var(--muted); background: var(--soft); }
+  .num { text-align: right; }
+  tr.row { cursor: pointer; border-top: 1px solid var(--line); }
+  tr.row:hover { background: var(--soft); }
+  tr.row.team-start { border-top: 2px solid var(--line); }
+  tr.row td:first-child { font-weight: 600; }
+  .chev { display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+  tr.row[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .badge.ok { color: var(--ok); background: var(--ok-bg); }
+  .badge.warn { color: var(--warn); background: var(--warn-bg); }
+  .badge.bad { color: var(--bad); background: var(--bad-bg); }
+  tr.detail > td { padding: 0 18px 16px 40px; white-space: normal; }
+  /* keep the explanation inside the visible part of the card when the table scrolls sideways */
+  tr.detail > td > div { position: sticky; left: 0; max-width: calc(100vw - 80px); }
+  tr.detail[hidden] { display: none; }
+  .detail ul { margin: 4px 0 8px; padding-left: 18px; }
+  .detail li { margin: 2px 0; }
+  .stats { margin: 6px 0; color: var(--muted); font-size: 13.5px; }
+  .moments { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: auto; }
+  .moments th, .moments td { padding: 6px 12px; font-size: 13.5px; }
+  .moments td { border-top: 1px solid var(--line); }
+  .note { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+  .card-foot { margin: 0; padding: 10px 18px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+
+  .info { margin-top: 28px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 10px; }
+  summary { padding: 13px 16px; font-weight: 600; cursor: pointer; }
+  details > div { padding: 0 18px 14px; }
+  details table { margin: 4px 0 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  details td, details th { white-space: normal; vertical-align: top; border-top: 1px solid var(--line); }
+  details ul { padding-left: 20px; }
+  footer.foot { padding: 8px 20px 40px; color: var(--muted); font-size: 13px; }
+  footer a, .info a { color: var(--accent); }
+  .unsupported { padding: 14px 18px; background: var(--warn-bg); color: var(--warn); border-radius: 12px; font-weight: 600; }
+  .short { display: none; }
+
+  @media (max-width: 640px) {
+    header.top { padding-top: 24px; }
+    h1 { font-size: 22px; }
+    .card-head { flex-direction: column; }
+    tr.detail > td { padding-left: 18px; }
+    th, td { padding: 9px 7px; }
+    .moments th, .moments td { padding: 6px 7px; }
+    .opt, .long { display: none; }
+    .short { display: inline; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>SC 리플 체크</h1>
+    <p class="lead">스타크래프트: 리마스터 리플(.rep)을 열면, 사람 손으로는 할 수 없는 입력(매크로)이 있었는지 선수별로 보여 줘요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="drop" class="drop" aria-label="리플 열기">
+    <p class="drop-title">리플 파일을 여기로 끌어다 놓으세요</p>
+    <div class="drop-actions">
+      <label class="btn primary" for="file">리플 고르기</label>
+      <input id="file" type="file" accept=".rep" multiple>
+      <button id="demo" class="btn" type="button">예시로 보기</button>
+    </div>
+    <p class="hint">리플은 보통 <b>문서 › StarCraft › Maps › Replays › AutoSave › 날짜</b> 폴더에 있어요.
+      자동 저장된 파일 이름의 앞 6자리는 게임이 끝난 시각(시분초)이에요. 여러 개를 한꺼번에 골라도 돼요.</p>
+    <p class="privacy">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      리플은 이 브라우저 안에서만 읽어요. 파일을 어디에도 올리지 않아요.
+    </p>
+  </section>
+
+  <div id="results" aria-live="polite"></div>
+
+  <section class="info">
+    <details>
+      <summary>판정 기준</summary>
+      <div>
+        <table>
+          <tr><th>판정</th><th>이럴 때</th></tr>
+          <tr><td><span class="badge bad">매크로 의심</span></td><td>아래 중 하나라도 있으면
+            <ul>
+              <li>한 번에 13마리 이상을 선택한 명령</li>
+              <li>0.04초(1프레임) 안에 유닛을 여러 묶음으로 나눠 <b>12마리 넘게</b> 같은 곳에 보낸 프레임이 10번 이상</li>
+              <li>건물 여러 개를 클릭으로 한 번에 선택해서 보낸 생산 명령</li>
+            </ul></td></tr>
+          <tr><td><span class="badge warn">확인 필요</span></td><td>
+            <ul>
+              <li>위의 묶음 이동이 1~9번</li>
+              <li>1초 최고 APM이 2,500 초과</li>
+              <li>0.04초 안에 명령이 6개 이상 몰린 프레임이 10번 이상</li>
+            </ul></td></tr>
+          <tr><td><span class="badge ok">정상</span></td><td>해당 없음</td></tr>
+        </table>
+        <ul>
+          <li>게임에서는 한 번에 <b>12마리</b>까지만 선택할 수 있고, <b>건물은 하나씩만</b> 선택할 수 있어요.</li>
+          <li>리플은 <b>1/24초(1프레임)</b> 단위로 기록돼요. 12마리 묶음 여러 개를 고르고 각각 우클릭하는 걸 1프레임 안에 하는 건 손으로는 불가능해요.</li>
+          <li>단축키 하나를 꾹 누르고 있으면 윈도우 키 반복 때문에 1초 최고 APM이 약 <b>1,900</b>까지 나와요(직접 측정). 넉넉하게 2,500을 기준으로 잡았어요.</li>
+          <li>렉이 걸리면 명령이 한 프레임에 몰려 기록될 수 있어요. 그래서 몰림만으로는 “확인 필요”까지만 표시해요.</li>
+          <li>부대지정(숫자 키)으로 부른 선택은 생산 판정에 쓰지 않아요. 넥서스 부대에 일꾼을 추가하는 등, 리플만으로는 게임이 실제로 무엇을 선택했는지 알 수 없는 경우가 있어서예요.</li>
+          <li>캐리어 인터셉터와 리버 스캐럽은 유닛 여러 개를 잡고 한 번에 만들 수 있어서 생산 판정에서 빼요.</li>
+        </ul>
+      </div>
+    </details>
+    <details>
+      <summary>표에 나오는 숫자</summary>
+      <div>
+        <table>
+          <tr><th>항목</th><th>뜻</th></tr>
+          <tr><td>APM</td><td>게임 시간 1분당 명령 수. 게임 점수 화면의 APM과 같아요.</td></tr>
+          <tr><td>1초 최고 APM</td><td>가장 바빴던 1초 동안의 명령 수 × 60</td></tr>
+          <tr><td>12마리 초과 동시 이동</td><td>1프레임 안에 여러 묶음으로 12마리 넘게 같은 곳에 보낸 횟수(프레임 수)</td></tr>
+          <tr><td>장면</td><td>그 이동이 일어난 게임 시간. 편집한 영상이 게임 화면부터 시작하면 영상 시간과 거의 같아요.</td></tr>
+          <tr><td>일꾼 / 병력으로 보임</td><td>그 장면에서 움직인 유닛이 건물을 짓거나 자원을 나른 적이 있으면 “일꾼”, 한 번도 없으면 “병력으로 보임”이에요. <b>추정</b>이에요.</td></tr>
+        </table>
+      </div>
+    </details>
+    <details>
+      <summary>리플로 알 수 있는 것과 없는 것</summary>
+      <div>
+        <ul>
+          <li><b>알 수 있어요:</b> 각 선수가 보낸 명령(선택, 이동, 생산, 단축키 등)과 그 시각</li>
+          <li><b>알 수 없어요:</b> 어떤 프로그램을 썼는지, 본인이 일부러 켰는지, 유닛 종류(리플에 직접 기록되지 않아서 추정만 해요)</li>
+        </ul>
+        <p>판정은 참고 자료예요. 최종 판단은 리플과 영상을 함께 보고 사람이 내려 주세요.</p>
+        <p>스타크래프트: 리마스터 <b>1.21 이후</b> 리플만 읽을 수 있어요(2018년 이후 대부분의 리플). 관전자와 컴퓨터 선수는 표에 나오지 않아요.</p>
+      </div>
+    </details>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <a href="https://github.com/dldl8819/sc-replay-check">소스 코드 (GitHub)</a> · v<span id="version">0.2.0</span> · MIT 라이선스
+</footer>
+
+<script src="check.js"></script>
+<script>
+(function () {
+  "use strict";
+  const C = window.SCReplayCheck;
+  const results = document.getElementById("results");
+  const drop = document.getElementById("drop");
+  const picker = document.getElementById("file");
+  const RACE = { P: "프로토스", T: "테란", Z: "저그" };
+  const RACE_SHORT = { P: "프", T: "테", Z: "저" };
+  const TONE = { [C.NORMAL]: "ok", [C.CHECK]: "warn", [C.SUSPECT]: "bad" };
+
+  function h(tag, props, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+
+  const shortName = (name) => name.split(/\s+/).filter(Boolean).join(" ");
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const when = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const badge = (verdict) => h("span", { class: `badge ${TONE[verdict]}`, text: verdict });
+  // full text on wide screens, a shorter one on phones
+  const either = (long, short) => [h("span", { class: "long", text: long }), h("span", { class: "short", text: short })];
+
+  if (!("DecompressionStream" in window) || !("TextDecoder" in window)) {
+    drop.replaceWith(h("p", { class: "unsupported",
+      text: "이 브라우저에서는 리플을 열 수 없어요. 크롬, 엣지, 웨일, 파이어폭스, 사파리 최신 버전에서 열어 주세요." }));
+    return;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    const area = h("textarea", { style: "position:fixed;opacity:0" });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+    return Promise.resolve();
+  }
+
+  function saveText(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    const a = h("a", { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function flash(button, label) {
+    const before = button.textContent;
+    button.textContent = label;
+    setTimeout(() => { button.textContent = before; }, 1600);
+  }
+
+  function detail(r) {
+    const reasons = r.reasons.length ? r.reasons : ["사람 손으로 불가능한 입력은 보이지 않아요"];
+    const box = h("div", {},
+      h("ul", {}, reasons.map((x) => h("li", { text: x }))),
+      h("p", { class: "stats", text: `APM ${r.apm} · 1초 최고 APM ${C.thousands(r.peakApm)} · `
+        + `한 프레임 최대 명령 ${r.maxPerFrame}개 · 생산 명령 ${r.production}개` }));
+    if (r.moments.length) {
+      box.append(
+        h("table", { class: "moments" },
+          h("thead", {}, h("tr", {},
+            h("th", { text: "게임 시간" }), h("th", { class: "num", text: "묶음" }),
+            h("th", { class: "num", text: "유닛 수" }), h("th", { text: "추정" }),
+            h("th", { class: "num opt", text: "프레임" }))),
+          h("tbody", {}, r.moments.map((m) => {
+            const a = C.gameTime(m.start), b = C.gameTime(m.end);
+            return h("tr", {},
+              h("td", { text: a === b ? a : `${a} ~ ${b}` }),
+              h("td", { class: "num", text: `${m.groups}묶음` }),
+              h("td", { class: "num", text: `${m.units}마리` }),
+              h("td", { text: m.kind }),
+              h("td", { class: "num opt", text: m.frames }));
+          }))),
+        h("p", { class: "note", text: "게임 시간은 영상에서 게임 화면이 뜬 시점부터 잰 시간과 같아요." }));
+    }
+    return box;
+  }
+
+  function resultCard(result) {
+    const rep = result.replay;
+    const text = C.toText(result);
+    const counts = { [C.SUSPECT]: 0, [C.CHECK]: 0 };
+    for (const r of result.players) if (r.verdict in counts) counts[r.verdict]++;
+    let headline;
+    if (counts[C.SUSPECT] || counts[C.CHECK]) {
+      const parts = [];
+      if (counts[C.SUSPECT]) parts.push(`매크로 의심 ${counts[C.SUSPECT]}명`);
+      if (counts[C.CHECK]) parts.push(`확인 필요 ${counts[C.CHECK]}명`);
+      headline = h("p", { class: `headline ${counts[C.SUSPECT] ? "bad" : "warn"}`, text: parts.join(" · ") });
+    } else {
+      headline = h("p", { class: "headline ok", text: result.players.length ? "모든 선수가 정상이에요" : "선수를 찾지 못했어요" });
+    }
+
+    const meta = [rep.mapName, `게임 시간 ${C.gameTime(rep.seconds)}`];
+    if (rep.started) meta.push(`${when(rep.started)} 시작`);
+
+    const copyBtn = h("button", { class: "btn small", type: "button", text: "결과 복사" });
+    copyBtn.addEventListener("click", () => copyText(text).then(() => flash(copyBtn, "복사했어요"),
+      () => flash(copyBtn, "복사하지 못했어요")));
+    const saveBtn = h("button", { class: "btn small", type: "button", text: "텍스트로 저장",
+      onclick: () => saveText(text, shortName(rep.name).replace(/\.rep$/i, "") + " 체크 결과.txt") });
+
+    const card = h("article", { class: "card" });
+    const closeBtn = h("button", { class: "icon", type: "button", "aria-label": "이 결과 닫기", text: "×",
+      onclick: () => card.remove() });
+
+    const body = h("tbody");
+    let lastTeam = null;
+    result.players.forEach((r, i) => {
+      const open = r.verdict !== C.NORMAL;
+      const id = `d${Math.random().toString(36).slice(2)}`;
+      const row = h("tr", { class: `row${i && r.player.team !== lastTeam ? " team-start" : ""}`, tabindex: 0,
+        "aria-expanded": String(open), "aria-controls": id },
+        h("td", {}, h("span", { class: "chev", "aria-hidden": "true", text: "›" }), " ", r.player.name),
+        h("td", { class: "num opt", text: r.player.team }),
+        h("td", {}, either(RACE[r.player.race] || r.player.race, RACE_SHORT[r.player.race] || r.player.race)),
+        h("td", { class: "num", text: r.apm }),
+        h("td", { class: "num opt", text: C.thousands(r.peakApm) }),
+        h("td", { class: "num", text: `${r.macroFrames}번` }),
+        h("td", {}, badge(r.verdict)));
+      const more = h("tr", { class: "detail", id, hidden: !open }, h("td", { colspan: 7 }, detail(r)));
+      const toggle = () => {
+        const now = row.getAttribute("aria-expanded") !== "true";
+        row.setAttribute("aria-expanded", String(now));
+        more.hidden = !now;
+      };
+      row.addEventListener("click", toggle);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+      });
+      body.append(row, more);
+      lastTeam = r.player.team;
+    });
+
+    card.append(
+      h("div", { class: "card-head" },
+        h("div", {}, h("h2", { text: shortName(rep.name) }), h("p", { class: "meta", text: meta.join(" · ") })),
+        h("div", { class: "card-actions" }, copyBtn, saveBtn, closeBtn)),
+      headline,
+      h("div", { class: "table-wrap" },
+        h("table", {},
+          h("thead", {}, h("tr", {},
+            h("th", { text: "선수" }), h("th", { class: "num opt", text: "팀" }), h("th", { text: "종족" }),
+            h("th", { class: "num", text: "APM" }), h("th", { class: "num opt", text: "1초 최고 APM" }),
+            h("th", { class: "num" }, either("12마리 초과 동시 이동", "동시 이동")), h("th", { text: "판정" }))),
+          body)),
+      h("p", { class: "card-foot", text: "선수 줄을 누르면 판정 이유와 장면이 열려요. "
+        + "리플에는 각 선수가 보낸 명령만 남아요. 어떤 프로그램을 썼는지, 본인이 일부러 켰는지는 알 수 없어요." }));
+    return card;
+  }
+
+  function errorCard(name, message) {
+    const card = h("article", { class: "card error" });
+    card.append(
+      h("div", { class: "card-head", style: "padding:0" },
+        h("h2", { text: shortName(name) }),
+        h("button", { class: "icon", type: "button", "aria-label": "닫기", text: "×", onclick: () => card.remove() })),
+      h("p", { text: message }));
+    return card;
+  }
+
+  async function openOne(bytes, name) {
+    try {
+      return resultCard(C.analyze(await C.readReplay(bytes, name)));
+    } catch (e) {
+      return errorCard(name, e instanceof C.ReplayError ? e.message : "리플을 읽는 중에 문제가 생겼어요");
+    }
+  }
+
+  async function openFiles(files) {
+    const list = [...files];
+    if (!list.length) return;
+    const cards = [];
+    for (const f of list) {
+      if (!/\.rep$/i.test(f.name)) {
+        cards.push(errorCard(f.name, "리플(.rep) 파일이 아니에요"));
+        continue;
+      }
+      cards.push(await openOne(await f.arrayBuffer(), f.name));
+    }
+    results.prepend(...cards);
+    cards[0].scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  picker.addEventListener("change", () => { openFiles(picker.files); picker.value = ""; });
+
+  document.getElementById("demo").addEventListener("click", async () => {
+    try {
+      const res = await fetch("example.rep");
+      if (!res.ok) throw new Error(String(res.status));
+      const card = await openOne(await res.arrayBuffer(), "예시 리플 (가짜 선수).rep");
+      results.prepend(card);
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+      results.prepend(errorCard("예시 리플", "예시 리플을 불러오지 못했어요"));
+    }
+  });
+
+  // dropping anywhere on the page opens the files instead of navigating away
+  let depth = 0;
+  document.addEventListener("dragenter", (e) => { e.preventDefault(); depth++; drop.classList.add("over"); });
+  document.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; drop.classList.remove("over"); } });
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    depth = 0;
+    drop.classList.remove("over");
+    if (e.dataTransfer && e.dataTransfer.files.length) openFiles(e.dataTransfer.files);
+  });
+
+  if (new URLSearchParams(location.search).has("demo")) document.getElementById("demo").click();
+})();
+</script>
+</body>
+</html>

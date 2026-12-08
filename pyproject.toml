@@ -1,7 +1,7 @@
 [project]
 name = "sc-replay-check"
-version = "0.1.0"
-description = "Find macro inputs in StarCraft: Remastered replays"
+version = "0.2.0"
+description = "Find macro inputs in StarCraft: Remastered replays (web page and Windows app)"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
